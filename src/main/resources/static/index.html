@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Todo List</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            display: flex;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .container {
+            background: white;
+            width: 500px;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .input-box {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .add-btn {
+            background: #007bff;
+            color: white;
+        }
+
+        .todo-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f9f9f9;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 8px;
+        }
+
+        .todo-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .done-task {
+            text-decoration: line-through;
+            color: gray;
+        }
+
+        .action-btn {
+            background: #28a745;
+            color: white;
+        }
+
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+        }
+
+        .edit-btn {
+            background: #ffc107;
+            color: black;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>My Todo List</h2>
+
+    <div class="input-box">
+        <input type="text" id="todoInput" placeholder="Enter todo">
+        <button class="add-btn" onclick="addTodo()">Add</button>
+    </div>
+
+    <div id="todoList"></div>
+</div>
+
+<script>
+    let editingId = null;
+
+    window.onload = function () {
+        loadTodos();
+
+        document.getElementById("todoInput").addEventListener("keydown", function(event) {
+            if(event.key === "Enter") {
+                addTodo();
+            }
+        });
+    };
+
+    function loadTodos() {
+        fetch("http://localhost:8080/getTodos")
+            .then(response => response.json())
+            .then(data => {
+                let todoList = document.getElementById("todoList");
+                todoList.innerHTML = "";
+
+                data.forEach(todo => {
+                    let div = document.createElement("div");
+                    div.className = "todo-item";
+
+                    let leftDiv = document.createElement("div");
+                    leftDiv.className = "todo-left";
+
+                    let checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.checked = todo.done;
+
+                    checkbox.onchange = function () {
+                        if (checkbox.checked) markDone(todo.id);
+                        else markUndone(todo.id);
+                    };
+
+                    leftDiv.appendChild(checkbox);
+
+                    if (editingId === todo.id) {
+                        let input = document.createElement("input");
+                        input.type = "text";
+                        input.value = todo.task;
+                        input.id = "editInput";
+                        leftDiv.appendChild(input);
+
+                        let saveBtn = document.createElement("button");
+                        saveBtn.textContent = "Save";
+                        saveBtn.className = "action-btn";
+                        saveBtn.onclick = function () {
+                            updateTodo(todo.id);
+                        };
+
+                        let cancelBtn = document.createElement("button");
+                        cancelBtn.textContent = "Cancel";
+                        cancelBtn.className = "delete-btn";
+                        cancelBtn.onclick = function () {
+                            editingId = null;
+                            loadTodos();
+                        };
+
+                        div.appendChild(leftDiv);
+                        div.appendChild(saveBtn);
+                        div.appendChild(cancelBtn);
+
+                    } else {
+                        let span = document.createElement("span");
+                        span.textContent = todo.task;
+
+                        if (todo.done) {
+                            span.className = "done-task";
+                        }
+
+                        leftDiv.appendChild(span);
+
+                        let editBtn = document.createElement("button");
+                        editBtn.textContent = "Edit";
+                        editBtn.className = "edit-btn";
+                        editBtn.onclick = function () {
+                            editingId = todo.id;
+                            loadTodos();
+                        };
+
+                        let deleteBtn = document.createElement("button");
+                        deleteBtn.textContent = "Delete";
+                        deleteBtn.className = "delete-btn";
+                        deleteBtn.onclick = function () {
+                            deleteTodo(todo.id);
+                        };
+
+                        div.appendChild(leftDiv);
+                        div.appendChild(editBtn);
+                        div.appendChild(deleteBtn);
+                    }
+
+                    todoList.appendChild(div);
+                });
+            });
+    }
+
+    function addTodo() {
+        let todoText = document.getElementById("todoInput").value;
+
+        if (todoText.trim() === "") {
+            alert("Todo cannot be empty!");
+            return;
+        }
+
+        fetch("http://localhost:8080/addTodo", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({task: todoText})
+        })
+            .then(() => {
+                document.getElementById("todoInput").value = "";
+                loadTodos();
+            });
+    }
+
+    function deleteTodo(id) {
+        fetch("http://localhost:8080/deleteTodo/" + id, {method: "DELETE"})
+            .then(() => loadTodos());
+    }
+
+    function markDone(id) {
+        fetch("http://localhost:8080/markDone/" + id, {method: "PUT"})
+            .then(() => loadTodos());
+    }
+
+    function markUndone(id) {
+        fetch("http://localhost:8080/markUndone/" + id, {method: "PUT"})
+            .then(() => loadTodos());
+    }
+
+    function updateTodo(id) {
+        let newTask = document.getElementById("editInput").value;
+
+        if (newTask.trim() === "") {
+            alert("Todo cannot be empty!");
+            return;
+        }
+
+        fetch("http://localhost:8080/updateTodo/" + id, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({task: newTask})
+        })
+            .then(() => {
+                editingId = null;
+                loadTodos();
+            });
+    }
+</script>
+
+</body>
+</html>
